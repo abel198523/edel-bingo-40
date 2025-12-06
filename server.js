@@ -56,12 +56,13 @@ bot.onText(/\/start/, async (msg) => {
     }
     
     if (isRegistered) {
-        // User is registered - show Play button
+        // User is registered - show Play and Check Balance buttons
         if (MINI_APP_URL) {
             bot.sendMessage(chatId, "እንኳን ደህና መጡ! ጨዋታውን ለመጀመር 'Play' የሚለውን ቁልፍ ይጫኑ።", {
                 reply_markup: {
                     keyboard: [
-                        [{ text: "▶️ Play", web_app: { url: MINI_APP_URL } }]
+                        [{ text: "▶️ Play", web_app: { url: MINI_APP_URL } }],
+                        [{ text: "💰 Check Balance" }]
                     ],
                     resize_keyboard: true
                 }
@@ -125,6 +126,26 @@ bot.on('contact', async (msg) => {
     } catch (error) {
         console.error('Registration error:', error);
         bot.sendMessage(chatId, "ይቅርታ፣ በመመዝገብ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።");
+    }
+});
+
+// Handle Check Balance button
+bot.onText(/💰 Check Balance/, async (msg) => {
+    const chatId = msg.chat.id;
+    const telegramId = msg.from.id;
+    
+    try {
+        const result = await pool.query('SELECT balance FROM users WHERE telegram_id = $1', [telegramId.toString()]);
+        
+        if (result.rows.length > 0) {
+            const balance = parseFloat(result.rows[0].balance).toFixed(2);
+            bot.sendMessage(chatId, `💰 የእርስዎ ቀሪ ሒሳብ: ${balance} ብር`);
+        } else {
+            bot.sendMessage(chatId, "እባክዎ መጀመሪያ ይመዝገቡ። /start ይላኩ።");
+        }
+    } catch (error) {
+        console.error('Balance check error:', error);
+        bot.sendMessage(chatId, "ይቅርታ፣ ሒሳብዎን ማግኘት አልተቻለም።");
     }
 });
 
