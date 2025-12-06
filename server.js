@@ -21,6 +21,11 @@ const pool = new Pool({
 
 const app = express();
 
+// ✅ Body parser MUST come first before any routes
+app.use(cors());
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+
 // --- Telegram Bot Logic Added ---
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const RENDER_SERVER_URL = process.env.RENDER_SERVER_URL; 
@@ -93,9 +98,6 @@ bot.on('polling_error', (error) => {
 
 // --- End of Telegram Bot Logic ---
 
-app.use(cors());
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
