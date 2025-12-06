@@ -42,32 +42,94 @@ if (MINI_APP_URL) {
 }
 
 // Handle the /start command
-bot.onText(/\/start/, (msg) => {
+bot.onText(/\/start/, async (msg) => {
     const chatId = msg.chat.id;
+    const telegramId = msg.from.id;
     
-    if (MINI_APP_URL) {
-        bot.sendMessage(chatId, "እንኳን ደህና መጡ! ጨዋታውን ለመጀመር 'Play' የሚለውን ቁልፍ ይጫኑ።", {
+    // Check if user is already registered
+    let isRegistered = false;
+    try {
+        const result = await pool.query('SELECT * FROM users WHERE telegram_id = $1', [telegramId.toString()]);
+        isRegistered = result.rows.length > 0;
+    } catch (err) {
+        console.error('Error checking user:', err);
+    }
+    
+    if (isRegistered) {
+        // User is registered - show Play button
+        if (MINI_APP_URL) {
+            bot.sendMessage(chatId, "እንኳን ደህና መጡ! ጨዋታውን ለመጀመር 'Play' የሚለውን ቁልፍ ይጫኑ።", {
+                reply_markup: {
+                    keyboard: [
+                        [{ text: "▶️ Play", web_app: { url: MINI_APP_URL } }]
+                    ],
+                    resize_keyboard: true
+                }
+            });
+        }
+    } else {
+        // User is not registered - show Register button
+        bot.sendMessage(chatId, "እንኳን ደህና መጡ ወደ ችዋታቢንጎ! 🎉\n\nለመመዝገብ እና 10 ብር ቦነስ ለማግኘት ስልክ ቁጥርዎን ያጋሩ።", {
             reply_markup: {
-                inline_keyboard: [
-                    [{ 
-                        text: "▶️ Play Chewatabingo", 
-                        web_app: { 
-                            url: MINI_APP_URL 
-                        } 
-                    }]
-                ]
+                keyboard: [
+                    [{ text: "📱 Register (ስልክ ቁጥር ያጋሩ)", request_contact: true }]
+                ],
+                resize_keyboard: true,
+                one_time_keyboard: true
             }
         });
-    } else {
-        bot.sendMessage(chatId, "የሰርቨሩ አድራሻ ስላልተቀናበረ ጨዋታውን መጀመር አልተቻለም።");
+    }
+});
+
+// Handle contact sharing for registration
+bot.on('contact', async (msg) => {
+    const chatId = msg.chat.id;
+    const contact = msg.contact;
+    const telegramId = contact.user_id;
+    const phoneNumber = contact.phone_number;
+    
+    try {
+        // Check if already registered
+        const existingUser = await pool.query('SELECT * FROM users WHERE telegram_id = $1', [telegramId.toString()]);
+        
+        if (existingUser.rows.length > 0) {
+            bot.sendMessage(chatId, "እርስዎ ቀድሞ ተመዝግበዋል! 'Play' ን ይጫኑ።", {
+                reply_markup: {
+                    keyboard: [
+                        [{ text: "▶️ Play", web_app: { url: MINI_APP_URL } }]
+                    ],
+                    resize_keyboard: true
+                }
+            });
+            return;
+        }
+        
+        // Register new user with 10 ETB bonus
+        const username = msg.from.username || `Player_${telegramId}`;
+        await pool.query(
+            'INSERT INTO users (telegram_id, username, phone_number, balance) VALUES ($1, $2, $3, $4)',
+            [telegramId.toString(), username, phoneNumber, 10.00]
+        );
+        
+        console.log(`New user registered: ${telegramId} - ${phoneNumber}`);
+        
+        bot.sendMessage(chatId, "✅ በተሳካ ሁኔታ ተመዝግበዋል!\n\n🎁 10 ብር የእንኳን ደህና መጡ ቦነስ አግኝተዋል!\n\nአሁን 'Play' ን ይጫኑ!", {
+            reply_markup: {
+                keyboard: [
+                    [{ text: "▶️ Play", web_app: { url: MINI_APP_URL } }]
+                ],
+                resize_keyboard: true
+            }
+        });
+        
+    } catch (error) {
+        console.error('Registration error:', error);
+        bot.sendMessage(chatId, "ይቅርታ፣ በመመዝገብ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።");
     }
 });
 
 bot.on('polling_error', (error) => {
-    // This is useful for debugging in polling mode
-    if (!RENDER_SERVER_URL) {
-        console.error("Polling error:", error.code);
-    }
+    console.error("Polling error:", error.code);
 });
 
 // --- End of Telegram Bot Logic ---
