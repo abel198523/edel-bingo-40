@@ -797,11 +797,8 @@ app.post('/api/bet', async (req, res) => {
         }
 
         const userResult = await pool.query(
-            `SELECT u.id, w.balance 
-             FROM users u 
-             JOIN wallets w ON u.id = w.user_id 
-             WHERE u.telegram_id = $1`,
-            [userId]
+            'SELECT id, balance FROM users WHERE telegram_id = $1',
+            [userId.toString()]
         );
 
         if (userResult.rows.length === 0) {
@@ -809,7 +806,7 @@ app.post('/api/bet', async (req, res) => {
         }
 
         const internalUserId = userResult.rows[0].id;
-        const currentBalance = parseFloat(userResult.rows[0].balance);
+        const currentBalance = parseFloat(userResult.rows[0].balance) || 0;
         
         if (currentBalance < stakeAmount) {
             return res.json({ success: false, message: 'Insufficient balance' });
@@ -818,7 +815,7 @@ app.post('/api/bet', async (req, res) => {
         const newBalance = currentBalance - stakeAmount;
         
         await pool.query(
-            'UPDATE wallets SET balance = $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2',
+            'UPDATE users SET balance = $1 WHERE id = $2',
             [newBalance, internalUserId]
         );
 
