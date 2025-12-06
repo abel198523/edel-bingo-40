@@ -28,64 +28,38 @@ app.use(bodyParser.urlencoded({ extended: true }));
 
 // --- Telegram Bot Logic Added ---
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const RENDER_SERVER_URL = process.env.RENDER_SERVER_URL; 
+const RENDER_SERVER_URL = process.env.RENDER_SERVER_URL;
+const MINI_APP_URL = process.env.MINI_APP_URL || (process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS}` : null);
 
-// **✅ ቦቱን ሁልጊዜ በፖሊንግ ይፍጠሩ እና ዌብሁክን በኋላ ያስተካክሉ**
+// Always use polling mode for development
 const bot = new TelegramBot(TELEGRAM_BOT_TOKEN, {
-    // Render ላይ ሁልጊዜ ዌብሁክ ስለምንጠቀም, webHook: true እንዲሆን እናደርጋለን 
-    // ነገር ግን ቦቱ webHookን በራስ-ሰር እንዳይፈጥር polling: false እንላለን
-    polling: RENDER_SERVER_URL ? false : true 
+    polling: true
 });
 
-if (RENDER_SERVER_URL) {
-    const webhookPath = '/' + TELEGRAM_BOT_TOKEN;
-    const webhookUrl = RENDER_SERVER_URL + webhookPath;
-
-    // 1. ዌብሁክን ያዘጋጃል (ይህ የቀደመውን ስህተት ይፈታል)
-    bot.setWebHook(webhookUrl).then(() => {
-        console.log(`Webhook successfully set to: ${webhookUrl}`);
-    }).catch(err => {
-        console.error("Error setting webhook:", err.message);
-    });
-
-    // 2. ቴሌግራም መልዕክቶችን ወደ ሰርቨሩ የሚልከው በዚህ መንገድ ነው
-    app.post(webhookPath, (req, res) => {
-        if (!req.body) {
-            console.error("Received empty body on webhook.");
-            return res.sendStatus(400);
-        }
-        bot.processUpdate(req.body);
-        res.sendStatus(200);
-    });
-    
-} else {
-    // ለሎካል ቴስቲንግ
-    console.log("RENDER_SERVER_URL not set. Running bot in Polling mode.");
+console.log("Bot running in Polling mode.");
+if (MINI_APP_URL) {
+    console.log(`Mini App URL: ${MINI_APP_URL}`);
 }
 
 // Handle the /start command
 bot.onText(/\/start/, (msg) => {
     const chatId = msg.chat.id;
     
-    // RENDER_SERVER_URL is used for the Web App button's URL
-    const miniAppUrl = RENDER_SERVER_URL; 
-    
-    if (miniAppUrl) {
+    if (MINI_APP_URL) {
         bot.sendMessage(chatId, "እንኳን ደህና መጡ! ጨዋታውን ለመጀመር 'Play' የሚለውን ቁልፍ ይጫኑ።", {
             reply_markup: {
                 inline_keyboard: [
                     [{ 
                         text: "▶️ Play Chewatabingo", 
                         web_app: { 
-                            // ዌብ አፑ የሰርቨሩን አድራሻ በቀጥታ ይወስዳል
-                            url: miniAppUrl 
+                            url: MINI_APP_URL 
                         } 
                     }]
                 ]
             }
         });
     } else {
-        bot.sendMessage(chatId, "የሰርቨሩ አድራሻ (RENDER_SERVER_URL) ስላልተቀናበረ ጨዋታውን መጀመር አልተቻለም።");
+        bot.sendMessage(chatId, "የሰርቨሩ አድራሻ ስላልተቀናበረ ጨዋታውን መጀመር አልተቻለም።");
     }
 });
 
