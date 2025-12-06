@@ -6,7 +6,149 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeUser();
     loadWallet();
     initializeWebSocket();
+    initializeLandingScreen();
 });
+
+function initializeLandingScreen() {
+    const landingScreen = document.getElementById('landing-screen');
+    const selectionScreen = document.getElementById('selection-screen');
+    const gameScreen = document.getElementById('game-screen');
+    const startBtn = document.getElementById('start-selection-btn');
+    const stakeButtons = document.querySelectorAll('.stake-btn');
+    
+    stakeButtons.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const stake = parseInt(this.dataset.stake);
+            currentStake = stake;
+            window.currentStake = stake;
+            
+            stakeButtons.forEach(b => b.classList.remove('active-stake'));
+            this.classList.add('active-stake');
+            
+            if (startBtn) {
+                startBtn.textContent = `▷ Play ${stake} ETB`;
+            }
+            
+            const currentStakeDisplay = document.getElementById('current-stake');
+            if (currentStakeDisplay) {
+                currentStakeDisplay.textContent = stake;
+            }
+        });
+    });
+    
+    if (startBtn) {
+        startBtn.addEventListener('click', function() {
+            if (landingScreen) landingScreen.style.display = 'none';
+            if (selectionScreen) selectionScreen.style.display = 'flex';
+            
+            generateCardSelection();
+        });
+    }
+    
+    const confirmCardBtn = document.getElementById('confirm-card-btn');
+    if (confirmCardBtn) {
+        confirmCardBtn.addEventListener('click', async function() {
+            if (selectedCardId) {
+                const result = await handleCardConfirmation(selectedCardId);
+                if (result.success) {
+                    if (selectionScreen) selectionScreen.style.display = 'none';
+                    if (gameScreen) gameScreen.style.display = 'flex';
+                    renderPlayerCard(selectedCardId);
+                } else {
+                    alert(result.message || 'ካርድ ለማረጋገጥ አልተቻለም');
+                }
+            }
+        });
+    }
+}
+
+let selectedCardId = null;
+
+function generateCardSelection() {
+    const grid = document.getElementById('card-selection-grid');
+    if (!grid) return;
+    
+    grid.innerHTML = '';
+    
+    const cardIds = [];
+    while (cardIds.length < 6) {
+        const randomId = Math.floor(Math.random() * 99) + 1;
+        if (!cardIds.includes(randomId)) {
+            cardIds.push(randomId);
+        }
+    }
+    
+    cardIds.forEach(cardId => {
+        const cardElement = document.createElement('div');
+        cardElement.className = 'selection-card';
+        cardElement.dataset.cardId = cardId;
+        
+        const cardData = BINGO_CARDS[cardId];
+        if (cardData) {
+            cardElement.innerHTML = `
+                <div class="card-header">Card #${cardId}</div>
+                <div class="mini-card-grid">
+                    ${cardData.map((row, rowIndex) => 
+                        row.map((num, colIndex) => 
+                            `<div class="mini-cell${rowIndex === 2 && colIndex === 2 ? ' free-space' : ''}">${num === 0 ? '★' : num}</div>`
+                        ).join('')
+                    ).join('')}
+                </div>
+            `;
+        }
+        
+        cardElement.addEventListener('click', function() {
+            document.querySelectorAll('.selection-card').forEach(c => c.classList.remove('selected'));
+            this.classList.add('selected');
+            selectedCardId = cardId;
+            
+            const confirmBtn = document.getElementById('confirm-card-btn');
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+            }
+            
+            const status = document.getElementById('confirmation-status');
+            if (status) {
+                status.textContent = `ካርድ #${cardId} ተመርጧል`;
+            }
+        });
+        
+        grid.appendChild(cardElement);
+    });
+}
+
+function renderPlayerCard(cardId) {
+    const cardContainer = document.getElementById('player-bingo-card');
+    if (!cardContainer) return;
+    
+    const cardData = BINGO_CARDS[cardId];
+    if (!cardData) return;
+    
+    cardContainer.innerHTML = '';
+    
+    cardData.forEach((row, rowIndex) => {
+        row.forEach((num, colIndex) => {
+            const cell = document.createElement('div');
+            cell.className = 'player-card-cell';
+            cell.dataset.number = num;
+            
+            if (rowIndex === 2 && colIndex === 2) {
+                cell.classList.add('free-space', 'marked');
+                cell.textContent = '★';
+            } else {
+                cell.textContent = num;
+            }
+            
+            cell.addEventListener('click', function() {
+                if (num !== 0) {
+                    this.classList.toggle('marked');
+                }
+            });
+            
+            cardContainer.appendChild(cell);
+        });
+    });
+}
 
 function initializeUser() {
     try {
